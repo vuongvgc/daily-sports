@@ -18,7 +18,7 @@ from .config import OUTPUT_DIR, STATE_DIR, Settings
 from .facebook_client import FacebookClient
 from .fetcher import NewsItem, fetch_fresh_football_news
 from .insights import format_insights_report, refresh_insights_and_learn
-from .kv_store import UpstashKV
+from .kv_store import StateKV, create_kv
 from .reels_generator import build_reel_video
 from .scores import run_auto_scores
 from .seeding import format_seeding_messages, generate_seeding_kit
@@ -55,10 +55,10 @@ PENDING_KV_KEY = "daily_sports:telegram_pending"
 class PendingStore:
     """Persists pending Telegram ideas and drafts so buttons keep working across restarts & serverless."""
 
-    def __init__(self, path: Path | None = None, kv: UpstashKV | None = None) -> None:
+    def __init__(self, path: Path | None = None, kv: StateKV | None = None) -> None:
         self._explicit_path = path is not None
         self.path = path or (STATE_DIR / "telegram_pending.json")
-        self.kv = kv if kv is not None else (UpstashKV() if not self._explicit_path else UpstashKV("", ""))
+        self.kv = kv if kv is not None else (create_kv() if not self._explicit_path else StateKV())
         self.data: dict[str, Any] = self._load()
 
     def _load(self) -> dict[str, Any]:

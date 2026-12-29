@@ -5,7 +5,7 @@ import traceback
 from http.server import BaseHTTPRequestHandler
 
 from src.config import Settings
-from src.kv_store import UpstashKV
+from src.kv_store import create_kv
 from src.telegram_bot import FootballApprovalBot
 
 
@@ -21,13 +21,13 @@ class handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self) -> None:  # noqa: N802
-        kv = UpstashKV()
+        kv = create_kv()
         self._send_json(
             200,
             {
                 "ok": True,
                 "service": "daily-sports-telegram-webhook",
-                "upstash_redis_enabled": kv.enabled,
+                "storage_backend": kv.backend_name,
             },
         )
 

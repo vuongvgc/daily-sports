@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from .config import STATE_DIR
-from .kv_store import UpstashKV
+from .kv_store import StateKV, create_kv
 
 POSTED_KV_KEY = "daily_sports:posted"
 
@@ -25,10 +25,10 @@ def url_hash(url: str) -> str:
 class PostState:
     """Tracks already-posted articles and enforces the 70/30 editorial tone mix."""
 
-    def __init__(self, path: Path | None = None, kv: UpstashKV | None = None) -> None:
+    def __init__(self, path: Path | None = None, kv: StateKV | None = None) -> None:
         self._explicit_path = path is not None
         self.path = path or (STATE_DIR / "posted.json")
-        self.kv = kv if kv is not None else (UpstashKV() if not self._explicit_path else UpstashKV("", ""))
+        self.kv = kv if kv is not None else (create_kv() if not self._explicit_path else StateKV())
         self.data: dict[str, Any] = self._load()
 
     def _load(self) -> dict[str, Any]:
