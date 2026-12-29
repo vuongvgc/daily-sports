@@ -20,3 +20,5 @@ state/telegram_pending.json
 
 # OS
 .DS_Store
+.vercel
+.env*.local
