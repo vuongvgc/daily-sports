@@ -152,6 +152,10 @@ def build_parser() -> argparse.ArgumentParser:
     scores_p.add_argument("--dry-run", action="store_true", help="Chỉ vẽ Scoreboard Card thử, chưa đăng FB")
     scores_p.add_argument("--limit", type=int, default=2, help="Số trận tối đa mỗi lượt")
 
+    wh_p = sub.add_parser("set-webhook", help="Đăng ký URL Webhook Telegram (dùng cho Vercel)")
+    wh_p.add_argument("--url", required=True, help="VD: https://daily-sports.vercel.app/api/telegram")
+    wh_p.add_argument("--delete", action="store_true", help="Xóa webhook để quay về chế độ polling local")
+
     return parser
 
 
@@ -203,6 +207,15 @@ def main() -> None:
             print("Chưa có trận cầu đinh mới kết thúc (FT).")
         for r in results:
             print(f"- {r['label']} | dry_run={r['dry_run']} | card={r['card_path']} | post_id={r['fb_post_id']}")
+    elif args.command == "set-webhook":
+        settings = Settings.load()
+        bot = FootballApprovalBot(settings)
+        if args.delete:
+            res = bot.tg.delete_webhook()
+            print("Đã xóa Telegram webhook:", json.dumps(res, ensure_ascii=False))
+        else:
+            res = bot.tg.set_webhook(args.url, secret_token=settings.telegram_webhook_secret)
+            print("Đã đăng ký Telegram webhook:", json.dumps(res, ensure_ascii=False))
 
 
 if __name__ == "__main__":

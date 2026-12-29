@@ -9,8 +9,9 @@ from dotenv import dotenv_values
 BASE_DIR = Path(__file__).resolve().parent.parent
 REPO_ROOT = BASE_DIR.parent
 CONFIG_DIR = BASE_DIR / "config"
-STATE_DIR = BASE_DIR / "state"
-OUTPUT_DIR = BASE_DIR / "output"
+_IS_VERCEL = bool(os.getenv("VERCEL"))
+STATE_DIR = Path("/tmp/daily_sports_state") if _IS_VERCEL else (BASE_DIR / "state")
+OUTPUT_DIR = Path("/tmp/daily_sports_output") if _IS_VERCEL else (BASE_DIR / "output")
 
 
 def _as_bool(value: str | None, default: bool = False) -> bool:
@@ -35,6 +36,9 @@ class Settings:
     shopee_secret: str
     telegram_bot_token: str = ""
     telegram_chat_id: str = ""
+    telegram_webhook_secret: str = ""
+    upstash_redis_rest_url: str = ""
+    upstash_redis_rest_token: str = ""
 
     @classmethod
     def load(cls, env_path: Path | None = None) -> "Settings":
@@ -73,4 +77,7 @@ class Settings:
             shopee_secret=get("SHOPEE_SECRET"),
             telegram_bot_token=get("TELEGRAM_BOT_TOKEN"),
             telegram_chat_id=get("TELEGRAM_CHAT_ID"),
+            telegram_webhook_secret=get("TELEGRAM_WEBHOOK_SECRET"),
+            upstash_redis_rest_url=get("UPSTASH_REDIS_REST_URL"),
+            upstash_redis_rest_token=get("UPSTASH_REDIS_REST_TOKEN"),
         )

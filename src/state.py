@@ -8,6 +8,9 @@ from pathlib import Path
 from typing import Any
 
 from .config import STATE_DIR
+from .kv_store import UpstashKV
+
+POSTED_KV_KEY = "daily_sports:posted"
 
 
 def normalize_title(title: str) -> str:
@@ -22,23 +25,32 @@ def url_hash(url: str) -> str:
 class PostState:
     """Tracks already-posted articles and enforces the 70/30 editorial tone mix."""
 
-    def __init__(self, path: Path | None = None) -> None:
+    def __init__(self, path: Path | None = None, kv: UpstashKV | None = None) -> None:
+        self._explicit_path = path is not None
         self.path = path or (STATE_DIR / "posted.json")
+        self.kv = kv if kv is not None else (UpstashKV() if not self._explicit_path else UpstashKV("", ""))
         self.data: dict[str, Any] = self._load()
 
     def _load(self) -> dict[str, Any]:
-        if not self.path.exists():
-            return {"posted": [], "tone_counts": {"70_sharp": 0, "30_witty": 0}}
-        with self.path.open("r", encoding="utf-8") as f:
-            data = json.load(f)
+        data: dict[str, Any] | None = None
+        if self.kv.enabled:
+            data = self.kv.get_json(POSTED_KV_KEY)
+        if data is None and self.path.exists():
+            with self.path.open("r", encoding="utf-8") as f:
+                data = json.load(f)
+        if data is None:
+            data = {}
         data.setdefault("posted", [])
         data.setdefault("tone_counts", {"70_sharp": 0, "30_witty": 0})
         return data
 
     def save(self) -> None:
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        # Keep the last 500 posted entries to bound file size
+        # Keep the last 500 posted entries to bound file/KV size
         self.data["posted"] = self.data["posted"][-500:]
+        if self.kv.enabled:
+            self.kv.set_json(POSTED_KV_KEY, self.data)
+            return
+        self.path.parent.mkdir(parents=True, exist_ok=True)
         with self.path.open("w", encoding="utf-8") as f:
             json.dump(self.data, f, ensure_ascii=False, indent=2)
 

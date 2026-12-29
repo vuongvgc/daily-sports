@@ -18,6 +18,7 @@ from .config import OUTPUT_DIR, STATE_DIR, Settings
 from .facebook_client import FacebookClient
 from .fetcher import NewsItem, fetch_fresh_football_news
 from .insights import format_insights_report, refresh_insights_and_learn
+from .kv_store import UpstashKV
 from .reels_generator import build_reel_video
 from .scores import run_auto_scores
 from .seeding import format_seeding_messages, generate_seeding_kit
@@ -48,24 +49,36 @@ DAILY_REMINDERS: list[tuple[str, int, int, int | None, str]] = [
 ]
 
 
-class PendingStore:
-    """Persists pending Telegram ideas and drafts so buttons keep working across restarts."""
+PENDING_KV_KEY = "daily_sports:telegram_pending"
 
-    def __init__(self, path: Path | None = None) -> None:
+
+class PendingStore:
+    """Persists pending Telegram ideas and drafts so buttons keep working across restarts & serverless."""
+
+    def __init__(self, path: Path | None = None, kv: UpstashKV | None = None) -> None:
+        self._explicit_path = path is not None
         self.path = path or (STATE_DIR / "telegram_pending.json")
+        self.kv = kv if kv is not None else (UpstashKV() if not self._explicit_path else UpstashKV("", ""))
         self.data: dict[str, Any] = self._load()
 
     def _load(self) -> dict[str, Any]:
-        if not self.path.exists():
-            return {"ideas": {}, "drafts": {}, "last_update_id": 0}
-        with self.path.open("r", encoding="utf-8") as f:
-            data = json.load(f)
+        data: dict[str, Any] | None = None
+        if self.kv.enabled:
+            data = self.kv.get_json(PENDING_KV_KEY)
+        if data is None and self.path.exists():
+            with self.path.open("r", encoding="utf-8") as f:
+                data = json.load(f)
+        if data is None:
+            data = {}
         data.setdefault("ideas", {})
         data.setdefault("drafts", {})
         data.setdefault("last_update_id", 0)
         return data
 
     def save(self) -> None:
+        if self.kv.enabled:
+            self.kv.set_json(PENDING_KV_KEY, self.data)
+            return
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self.path.open("w", encoding="utf-8") as f:
             json.dump(self.data, f, ensure_ascii=False, indent=2)
@@ -222,6 +235,18 @@ class TelegramAPI:
         except Exception:
             pass
 
+    def set_webhook(self, url: str, *, secret_token: str = "") -> dict[str, Any]:
+        payload: dict[str, Any] = {
+            "url": url,
+            "allowed_updates": json.dumps(["message", "callback_query"]),
+        }
+        if secret_token:
+            payload["secret_token"] = secret_token
+        return self._post("setWebhook", data=payload)
+
+    def delete_webhook(self, *, drop_pending_updates: bool = False) -> dict[str, Any]:
+        return self._post("deleteWebhook", data={"drop_pending_updates": str(drop_pending_updates).lower()})
+
     def download_file_text(self, file_id: str) -> str:
         info = self._post("getFile", data={"file_id": file_id})
         file_path = info.get("result", {}).get("file_path")
@@ -318,6 +343,9 @@ class FootballApprovalBot:
                 "tone": post.tone_used,
                 "headline": post.headline,
                 "category_tag": post.category_tag,
+                "card_style": post.card_style,
+                "quote_author": post.quote_author,
+                "stat_highlight": post.stat_highlight,
                 "caption": post.caption,
                 "card_path": str(card_path),
                 "affiliate_comment": affiliate.comment_text if affiliate else None,
@@ -416,6 +444,9 @@ class FootballApprovalBot:
                 "tone": "70_sharp",
                 "headline": post.headline,
                 "category_tag": "ĐỌC VỊ CHIẾN THUẬT",
+                "card_style": post.card_style,
+                "quote_author": post.quote_author,
+                "stat_highlight": post.stat_highlight,
                 "caption": post.caption,
                 "card_path": str(card_path),
                 "affiliate_comment": None,
@@ -441,7 +472,21 @@ class FootballApprovalBot:
             self.tg.send_message(chat_id, "Bản nháp không còn tồn tại hoặc đã đăng rồi ạ.")
             return
         fb = FacebookClient(self.settings)
-        res = fb.publish_photo_post(image_path=Path(draft["card_path"]), caption=draft["caption"])
+        card_path = Path(draft["card_path"])
+        if not card_path.exists():
+            # Stateless serverless fallback (e.g. Vercel): re-render card PNG to OUTPUT_DIR
+            source_name = draft.get("item", {}).get("source", self.settings.page_name)
+            card_path = generate_news_card(
+                headline=draft.get("headline", ""),
+                category_tag=draft.get("category_tag", "BÓNG ĐÁ"),
+                page_name=self.settings.page_name,
+                source_name=source_name,
+                output_path=OUTPUT_DIR / f"pub_{draft_id}.png",
+                card_style=draft.get("card_style", "editorial"),
+                quote_author=draft.get("quote_author", ""),
+                stat_highlight=draft.get("stat_highlight", ""),
+            )
+        res = fb.publish_photo_post(image_path=card_path, caption=draft["caption"])
         post_id = res.get("post_id") or res.get("id")
         if draft.get("affiliate_comment") and post_id:
             fb.post_comment(post_id=post_id, message=draft["affiliate_comment"])
@@ -779,6 +824,17 @@ class FootballApprovalBot:
 
         return fired
 
+    def handle_update(self, upd: dict[str, Any]) -> None:
+        """Handles a single Telegram update dict (used by both Vercel webhook and polling loop)."""
+        if "callback_query" in upd:
+            cb = upd["callback_query"]
+            print(f"[CALLBACK] data={cb.get('data')} chat={cb.get('message', {}).get('chat', {}).get('id')}")
+            self._handle_callback(cb)
+        elif "message" in upd:
+            msg = upd["message"]
+            print(f"[MSG] text={msg.get('text')!r} chat={msg.get('chat', {}).get('id')}")
+            self._handle_message(msg)
+
     def run_forever(self) -> None:
         self.tg.set_my_commands(
             [
@@ -813,14 +869,7 @@ class FootballApprovalBot:
                 for upd in updates:
                     offset = upd["update_id"] + 1
                     self.store.set_last_update_id(offset)
-                    if "callback_query" in upd:
-                        cb = upd["callback_query"]
-                        print(f"[CALLBACK] data={cb.get('data')} chat={cb.get('message', {}).get('chat', {}).get('id')}")
-                        self._handle_callback(cb)
-                    elif "message" in upd:
-                        msg = upd["message"]
-                        print(f"[MSG] text={msg.get('text')!r} chat={msg.get('chat', {}).get('id')}")
-                        self._handle_message(msg)
+                    self.handle_update(upd)
             except KeyboardInterrupt:
                 print("\nĐã dừng Telegram Bot.")
                 break
