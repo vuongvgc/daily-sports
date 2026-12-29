@@ -1,0 +1,41 @@
+{
+  "posted": [
+    {
+      "url_hash": "6ae096e2847faa9a",
+      "url": "https://www.theguardian.com/football/2026/dec/24/the-100-best-male-footballers-2026-what-we-learned-from-the-data",
+      "title": "The 100 best male footballers 2026: what we learned from the data",
+      "norm_title": "the 100 best male footballers 2026 what we learned from the data",
+      "source": "The Guardian Football",
+      "tone": "70_sharp",
+      "fb_post_id": "1573082939218384_122103347331596374",
+      "dry_run": false,
+      "posted_at": "2026-12-28T03:31:39.908735+00:00"
+    },
+    {
+      "url_hash": "398dc9ec05135817",
+      "url": "https://www.espn.com/soccer/story/_/id/50890201/transfer-rumors-news-real-madrid-haaland-olise-vinicius",
+      "title": "Transfer rumors, news: Real Madrid want Haaland, Olise if Vinícius Júnior leaves",
+      "norm_title": "transfer rumors news real madrid want haaland olise if vin cius j nior leaves",
+      "source": "ESPN FC",
+      "tone": "70_sharp",
+      "fb_post_id": "1573082939218384_122103364371596374",
+      "dry_run": false,
+      "posted_at": "2026-12-28T03:52:48.667268+00:00"
+    },
+    {
+      "url_hash": "016c1cca1bb63a55",
+      "url": "https://www.bbc.co.uk/sport/football/articles/c65yyd0nne8no?at_medium=RSS&at_campaign=rss",
+      "title": "Inter weigh up Donnarumma move - Monday's gossip",
+      "norm_title": "inter weigh up donnarumma move monday s gossip",
+      "source": "BBC Sport Football",
+      "tone": "reel",
+      "fb_post_id": "1745071957186202",
+      "dry_run": false,
+      "posted_at": "2026-12-28T04:39:29.332237+00:00"
+    }
+  ],
+  "tone_counts": {
+    "70_sharp": 2,
+    "30_witty": 0
+  }
+}

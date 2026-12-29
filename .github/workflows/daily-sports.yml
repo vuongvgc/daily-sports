@@ -1,0 +1,160 @@
+name: Daily Sports Automation
+
+on:
+  schedule:
+    # Giờ GitHub Actions là UTC (Giờ VN = UTC + 7)
+    # 07:30 VN -> Quét tin & gửi 5 ý tưởng sáng (hoặc chạy đăng tự động)
+    - cron: "30 0 * * *"
+    # 11:45 VN -> Gửi bộ Seeding (3 comment dạo + 1 bài Group)
+    - cron: "45 4 * * *"
+    # 19:30 VN -> Quét tin & gửi 5 ý tưởng khung giờ vàng tối
+    - cron: "30 12 * * *"
+    # 22:00 VN -> Cập nhật Facebook Insights & trọng số học tối ưu
+    - cron: "0 15 * * *"
+    # Quét & tự động đăng tỷ số FT các trận cầu đinh mỗi 2 tiếng (khung giờ có bóng đá châu Âu)
+    - cron: "15 */2 * * *"
+
+  workflow_dispatch:
+    inputs:
+      command:
+        description: "Lệnh cần chạy"
+        required: true
+        default: "run"
+        type: choice
+        options:
+          - run
+          - auto-scores
+          - send-ideas
+          - seeding
+          - insights
+          - check-fb
+      dry_run:
+        description: "Chạy thử (không đăng lên Facebook)"
+        required: false
+        default: true
+        type: boolean
+      limit:
+        description: "Số bài / trận tối đa (áp dụng cho run & auto-scores)"
+        required: false
+        default: "1"
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: daily-sports-state
+  cancel-in-progress: false
+
+jobs:
+  run-pipeline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    env:
+      PAGE_NAME: ${{ vars.PAGE_NAME || 'Đọc Vị Bóng Đá' }}
+      FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+      FB_PAGE_ACCESS_TOKEN: ${{ secrets.FB_PAGE_ACCESS_TOKEN }}
+      FB_API_VERSION: ${{ vars.FB_API_VERSION || 'v21.0' }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      GEMINI_MODEL: ${{ vars.GEMINI_MODEL || 'gemini-3.5-flash-lite' }}
+      DRY_RUN: ${{ vars.DRY_RUN || 'false' }}
+      MAX_POSTS_PER_RUN: ${{ vars.MAX_POSTS_PER_RUN || '1' }}
+      ENABLE_AFFILIATE: ${{ vars.ENABLE_AFFILIATE || 'false' }}
+      SHOPEE_AFFILIATE_MODE: ${{ vars.SHOPEE_AFFILIATE_MODE || 'local' }}
+      SHOPEE_APP_ID: ${{ secrets.SHOPEE_APP_ID }}
+      SHOPEE_SECRET: ${{ secrets.SHOPEE_SECRET }}
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install system fonts (for Vietnamese card rendering)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq fonts-dejavu-core
+
+      - name: Install Python dependencies
+        run: pip install -r requirements.txt
+
+      - name: Execute scheduled or manual command
+        run: |
+          set -e
+          EVENT="${{ github.event_name }}"
+          CRON="${{ github.event.schedule }}"
+
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            CMD="${{ inputs.command }}"
+            DRY="${{ inputs.dry_run }}"
+            LIMIT="${{ inputs.limit }}"
+            case "$CMD" in
+              run)
+                if [ "$DRY" = "true" ]; then
+                  python -m src.main run --dry-run --limit "$LIMIT"
+                else
+                  python -m src.main run --live --limit "$LIMIT"
+                fi
+                ;;
+              auto-scores)
+                if [ "$DRY" = "true" ]; then
+                  python -m src.main auto-scores --dry-run --limit "$LIMIT"
+                else
+                  python -m src.main auto-scores --limit "$LIMIT"
+                fi
+                ;;
+              send-ideas)
+                python -m src.main send-ideas --count 5
+                ;;
+              seeding)
+                python -m src.main seeding
+                ;;
+              insights)
+                python -m src.main insights
+                ;;
+              check-fb)
+                python -m src.main check-fb
+                ;;
+            esac
+          else
+            case "$CRON" in
+              "30 0 * * *"|"30 12 * * *")
+                if [ -n "$TELEGRAM_BOT_TOKEN" ] && [ -n "$TELEGRAM_CHAT_ID" ]; then
+                  python -m src.main send-ideas --count 5
+                else
+                  python -m src.main run --live
+                fi
+                ;;
+              "45 4 * * *")
+                python -m src.main seeding
+                ;;
+              "0 15 * * *")
+                python -m src.main insights
+                ;;
+              "15 */2 * * *")
+                python -m src.main auto-scores --limit 2
+                ;;
+              *)
+                python -m src.main run --live
+                ;;
+            esac
+          fi
+
+      - name: Persist state files (dedup & learning)
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add state/posted.json state/posted_scores.json state/learning.json 2>/dev/null || true
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(state): update posted/learning state [skip ci]"
+            git push
+          else
+            echo "No state changes to commit."
+          fi

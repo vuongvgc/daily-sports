@@ -1,0 +1,27 @@
+{
+  "event_ids": [
+    "2494160",
+    "2494165",
+    "2494169"
+  ],
+  "history": [
+    {
+      "event_id": "2494160",
+      "match": "Manchester United 2-0 Nottingham Forest",
+      "fb_post_id": "1573082939218384_122103410703596374",
+      "posted_at": "2026-12-28T04:56:02.368178+00:00"
+    },
+    {
+      "event_id": "2494165",
+      "match": "Crystal Palace 1-1 Arsenal",
+      "fb_post_id": "1573082939218384_122103410913596374",
+      "posted_at": "2026-12-28T04:56:09.157407+00:00"
+    },
+    {
+      "event_id": "2494169",
+      "match": "Coventry City 1-3 Chelsea",
+      "fb_post_id": "1573082939218384_122103449013596374",
+      "posted_at": "2026-12-28T05:57:14.601308+00:00"
+    }
+  ]
+}

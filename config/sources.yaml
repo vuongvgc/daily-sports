@@ -1,0 +1,49 @@
+feeds:
+  - name: BBC Sport Football
+    url: https://feeds.bbci.co.uk/sport/football/rss.xml
+    priority: 1
+  - name: Sky Sports Football
+    url: https://www.skysports.com/rss/12040
+    priority: 1
+  - name: The Guardian Football
+    url: https://www.theguardian.com/football/rss
+    priority: 2
+  - name: ESPN FC
+    url: https://www.espn.com/espn/rss/soccer/news
+    priority: 2
+
+# Bộ lọc ưu tiên các chủ đề fan bóng đá Việt Nam quan tâm nhất
+priority_keywords:
+  - premier league
+  - champions league
+  - manchester united
+  - man utd
+  - arsenal
+  - liverpool
+  - manchester city
+  - man city
+  - chelsea
+  - tottenham
+  - real madrid
+  - barcelona
+  - bayern
+  - transfer
+  - guardiola
+  - arteta
+  - slot
+  - amorim
+  - mbappe
+  - haaland
+  - salah
+  - ronaldo
+  - messi
+  - world cup
+
+# Bỏ qua các tin không phù hợp (podcast, live blog tổng hợp, bóng đá nữ giải nhỏ nếu không cần...)
+exclude_keywords:
+  - "live:"
+  - "as it happened"
+  - "podcast"
+  - "quiz:"
+  - "crossword"
+  - "women's super league"
