@@ -28,6 +28,7 @@ from .tactics import (
     enqueue_tactic_note,
     list_queued_notes,
     mark_note_done,
+    read_tactic_note,
     write_tactic_post,
 )
 from .writer import generate_idea_pitches, write_facebook_post
@@ -409,11 +410,11 @@ class FootballApprovalBot:
         self.tg.send_video(chat_id, rendered.video_path, caption, buttons=buttons)
 
     def produce_tactic_draft(self, chat_id: str | int, note_path: Path) -> None:
-        if not note_path.exists():
+        note_text = read_tactic_note(note_path)
+        if not note_text:
             self.tg.send_message(chat_id, "File ghi chú chiến thuật không còn tồn tại trong hàng đợi.")
             return
 
-        note_text = note_path.read_text(encoding="utf-8")
         self.tg.send_message(chat_id, f"📚 Đang biên tập bài Đọc Vị Chiến Thuật từ ghi chú `{note_path.name}`...")
         post = write_tactic_post(note_text, settings=self.settings)
 
@@ -433,6 +434,7 @@ class FootballApprovalBot:
         draft_id = self.store.put_draft(
             {
                 "type": "tactic",
+                "tactic_note_name": note_path.name,
                 "tactic_note_path": str(note_path),
                 "item": {
                     "title": post.headline,
@@ -500,9 +502,9 @@ class FootballApprovalBot:
             fb_post_id=post_id,
             dry_run=False,
         )
-        tactic_path = draft.get("tactic_note_path")
-        if tactic_path and Path(tactic_path).exists():
-            mark_note_done(Path(tactic_path))
+        tactic_ref = draft.get("tactic_note_name") or draft.get("tactic_note_path")
+        if tactic_ref:
+            mark_note_done(tactic_ref)
         self.store.delete_draft(draft_id)
         if message_id:
             self.tg.clear_buttons(chat_id, message_id)

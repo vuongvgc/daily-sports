@@ -12,6 +12,7 @@ CONFIG_DIR = BASE_DIR / "config"
 _IS_VERCEL = bool(os.getenv("VERCEL"))
 STATE_DIR = Path("/tmp/daily_sports_state") if _IS_VERCEL else (BASE_DIR / "state")
 OUTPUT_DIR = Path("/tmp/daily_sports_output") if _IS_VERCEL else (BASE_DIR / "output")
+TACTICS_DIR = Path("/tmp/daily_sports_tactics") if _IS_VERCEL else (BASE_DIR / "tactics_queue")
 
 
 def _as_bool(value: str | None, default: bool = False) -> bool:

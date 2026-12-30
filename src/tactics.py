@@ -3,39 +3,90 @@ from __future__ import annotations
 import json
 import re
 import shutil
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
+from typing import Any
 
 from google import genai
 from google.genai import errors as genai_errors
 from google.genai import types
 from tenacity import retry, retry_if_exception_type, stop_after_attempt, wait_exponential
 
-from .config import BASE_DIR, Settings
+from .config import TACTICS_DIR, Settings
+from .kv_store import StateKV, create_kv
 from .writer import GeneratedPost
 
-TACTICS_QUEUE_DIR = BASE_DIR / "tactics_queue"
+TACTICS_QUEUE_DIR = TACTICS_DIR
 TACTICS_DONE_DIR = TACTICS_QUEUE_DIR / "done"
+TACTICS_KV_KEY = "daily_sports:tactics_queue"
 
 
-def _slugify(text: str, max_len: int = 36) -> str:
+def _slugify(text: str, max_len: int = 28) -> str:
     cleaned = re.sub(r"[^a-zA-Z0-9]+", "-", text.strip().lower()).strip("-")
     return cleaned[:max_len] or "note"
 
 
-def enqueue_tactic_note(text: str, *, title_hint: str = "", queue_dir: Path | None = None) -> Path:
+def _resolve_kv(explicit_dir: Path | None, kv: StateKV | None) -> StateKV:
+    if kv is not None:
+        return kv
+    if explicit_dir is not None:
+        return StateKV()
+    return create_kv()
+
+
+def _load_kv_queue(store: StateKV) -> dict[str, Any]:
+    data = store.get_json(TACTICS_KV_KEY) or {}
+    data.setdefault("queued", [])
+    data.setdefault("done", [])
+    return data
+
+
+def enqueue_tactic_note(
+    text: str,
+    *,
+    title_hint: str = "",
+    queue_dir: Path | None = None,
+    kv: StateKV | None = None,
+) -> Path:
     target_dir = queue_dir or TACTICS_QUEUE_DIR
-    target_dir.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     first_line = title_hint or (text.strip().splitlines()[0] if text.strip() else "tactic")
-    filename = f"{stamp}_{_slugify(first_line)}.md"
+    slug = _slugify(first_line)
+    filename = f"{stamp}_{slug}.md"
+    normalized_text = text.strip() + "\n"
+
+    store = _resolve_kv(queue_dir, kv)
+    if store.enabled:
+        data = _load_kv_queue(store)
+        existing_names = {item.get("name") for item in data["queued"]}
+        counter = 1
+        while filename in existing_names:
+            filename = f"{stamp}_{slug[:24]}_{counter}.md"
+            counter += 1
+        data["queued"].append(
+            {
+                "name": filename,
+                "content": normalized_text,
+                "created_at": datetime.now(timezone.utc).isoformat(),
+            }
+        )
+        store.set_json(TACTICS_KV_KEY, data)
+        return target_dir / filename
+
+    target_dir.mkdir(parents=True, exist_ok=True)
     path = target_dir / filename
-    path.write_text(text.strip() + "\n", encoding="utf-8")
+    path.write_text(normalized_text, encoding="utf-8")
     return path
 
 
-def list_queued_notes(queue_dir: Path | None = None) -> list[Path]:
+def list_queued_notes(queue_dir: Path | None = None, kv: StateKV | None = None) -> list[Path]:
     target_dir = queue_dir or TACTICS_QUEUE_DIR
+    store = _resolve_kv(queue_dir, kv)
+    if store.enabled:
+        data = _load_kv_queue(store)
+        names = [item["name"] for item in data["queued"] if item.get("name")]
+        return [target_dir / name for name in sorted(names)]
+
     if not target_dir.exists():
         return []
     files = [
@@ -47,11 +98,51 @@ def list_queued_notes(queue_dir: Path | None = None) -> list[Path]:
     return files
 
 
-def mark_note_done(note_path: Path, *, done_dir: Path | None = None) -> Path:
-    target_done = done_dir or (note_path.parent / "done")
+def read_tactic_note(
+    note_ref: Path | str,
+    *,
+    queue_dir: Path | None = None,
+    kv: StateKV | None = None,
+) -> str | None:
+    note_path = Path(note_ref)
+    name = note_path.name
+    store = _resolve_kv(queue_dir, kv)
+    if store.enabled:
+        data = _load_kv_queue(store)
+        for item in data["queued"]:
+            if item.get("name") == name:
+                return str(item.get("content", ""))
+
+    if note_path.exists():
+        return note_path.read_text(encoding="utf-8")
+    alt_path = (queue_dir or TACTICS_QUEUE_DIR) / name
+    if alt_path.exists():
+        return alt_path.read_text(encoding="utf-8")
+    return None
+
+
+def mark_note_done(
+    note_path: Path | str,
+    *,
+    done_dir: Path | None = None,
+    kv: StateKV | None = None,
+) -> Path:
+    path = Path(note_path)
+    name = path.name
+    store = kv if kv is not None else (StateKV() if (done_dir is not None or path.exists()) else create_kv())
+    if store.enabled:
+        data = _load_kv_queue(store)
+        data["queued"] = [item for item in data["queued"] if item.get("name") != name]
+        data["done"].append({"name": name, "done_at": datetime.now(timezone.utc).isoformat()})
+        data["done"] = data["done"][-100:]
+        store.set_json(TACTICS_KV_KEY, data)
+        return (done_dir or TACTICS_DONE_DIR) / name
+
+    target_done = done_dir or (path.parent / "done")
     target_done.mkdir(parents=True, exist_ok=True)
-    dest = target_done / note_path.name
-    shutil.move(str(note_path), str(dest))
+    dest = target_done / name
+    if path.exists():
+        shutil.move(str(path), str(dest))
     return dest
 
 

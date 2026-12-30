@@ -9,7 +9,8 @@ from src.insights import compute_learning_from_posts
 from src.reels_generator import _render_reel_slide
 from src.scores import FinishedMatch, _is_big_club_match, generate_scoreboard_card
 from src.state import PostState
-from src.tactics import enqueue_tactic_note, list_queued_notes, mark_note_done
+from src.kv_store import StateKV
+from src.tactics import enqueue_tactic_note, list_queued_notes, mark_note_done, read_tactic_note
 from src.telegram_bot import PendingStore
 
 
@@ -166,21 +167,6 @@ def test_reel_slide_renderer_creates_vertical_png(tmp_path: Path) -> None:
     assert out.stat().st_size > 15_000
 
 
-def test_tactics_queue_fifo_and_done(tmp_path: Path) -> None:
-    qdir = tmp_path / "tactics_queue"
-    p1 = enqueue_tactic_note("Gegenpressing từ sách Inverting the Pyramid", title_hint="01_gegenpressing", queue_dir=qdir)
-    p2 = enqueue_tactic_note("Inverted Fullback của Pep Guardiola", title_hint="02_inverted_fb", queue_dir=qdir)
-    queued = list_queued_notes(qdir)
-    assert len(queued) == 2
-    assert queued[0].name == p1.name
-
-    moved = mark_note_done(p1)
-    assert moved.exists()
-    assert not p1.exists()
-    assert len(list_queued_notes(qdir)) == 1
-    assert list_queued_notes(qdir)[0].name == p2.name
-
-
 def test_scoreboard_card_and_big_club_filter(tmp_path: Path) -> None:
     assert _is_big_club_match("Crystal Palace", "Arsenal")
     assert not _is_big_club_match("Burnley", "Luton Town")
@@ -219,3 +205,41 @@ def test_tactics_queue_fifo_and_done(tmp_path: Path) -> None:
     assert not p1.exists()
     assert len(list_queued_notes(qdir)) == 1
     assert list_queued_notes(qdir)[0].name == p2.name
+
+
+class _MemoryKV(StateKV):
+    backend_name = "memory"
+
+    def __init__(self) -> None:
+        self._store: dict[str, dict] = {}
+
+    @property
+    def enabled(self) -> bool:
+        return True
+
+    def get_json(self, key: str):
+        return self._store.get(key)
+
+    def set_json(self, key: str, value: dict) -> None:
+        self._store[key] = value
+
+
+def test_tactics_queue_kv_persistence() -> None:
+    kv = _MemoryKV()
+    p1 = enqueue_tactic_note(
+        "Mắt xích yếu nhất trong bóng đá hiện đại",
+        title_hint="mat-xich-yeu-nhat-trong-bong-da-sieu-dai-ten-file",
+        kv=kv,
+    )
+    # Callback data must fit Telegram's 64-byte limit
+    assert len(f"tactic_queue:{p1.name}".encode("utf-8")) <= 64
+    assert len(f"tactic_now:{p1.name}".encode("utf-8")) <= 64
+
+    queued = list_queued_notes(kv=kv)
+    assert len(queued) == 1
+    assert queued[0].name == p1.name
+    assert "Mắt xích yếu nhất" in (read_tactic_note(p1, kv=kv) or "")
+
+    mark_note_done(p1, kv=kv)
+    assert list_queued_notes(kv=kv) == []
+    assert read_tactic_note(p1, kv=kv) is None
