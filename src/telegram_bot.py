@@ -178,7 +178,8 @@ class TelegramAPI:
         *,
         buttons: list[list[dict[str, str]]] | None = None,
     ) -> dict[str, Any]:
-        payload: dict[str, Any] = {"chat_id": str(chat_id), "text": text}
+        safe_text = text if len(text) <= 4090 else text[:4087] + "..."
+        payload: dict[str, Any] = {"chat_id": str(chat_id), "text": safe_text}
         if buttons:
             payload["reply_markup"] = json.dumps({"inline_keyboard": buttons})
         return self._post("sendMessage", data=payload)
@@ -373,7 +374,16 @@ class FootballApprovalBot:
             ],
             [{"text": "🗑️ Hủy bài", "callback_data": f"draft_cancel:{draft_id}"}],
         ]
-        self.tg.send_photo(chat_id, card_path, preview_caption, buttons=buttons)
+        if len(preview_caption) <= 1000:
+            self.tg.send_photo(chat_id, card_path, preview_caption, buttons=buttons)
+        else:
+            # Telegram sendPhoto caption limit is 1024 chars; send card image + full text message so user sees the entire analysis
+            self.tg.send_photo(
+                chat_id,
+                card_path,
+                f"🖼️ Ảnh card — {post.category_tag} [{post.card_style}]\n📌 {post.headline}",
+            )
+            self.tg.send_message(chat_id, preview_caption, buttons=buttons)
 
     def produce_and_send_reel(self, chat_id: str | int) -> None:
         self.tg.send_message(chat_id, "🎬 Đang quét tin nóng nhất, thu giọng tiếng Việt & dựng video Facebook Reels 20s (chờ ~15-25 giây)...")
@@ -466,7 +476,16 @@ class FootballApprovalBot:
                 {"text": "🗑️ Hủy bài", "callback_data": f"draft_cancel:{draft_id}"},
             ]
         ]
-        self.tg.send_photo(chat_id, card_path, preview_caption, buttons=buttons)
+        if len(preview_caption) <= 1000:
+            self.tg.send_photo(chat_id, card_path, preview_caption, buttons=buttons)
+        else:
+            # Telegram sendPhoto caption limit is 1024 chars; send card image + full text message so user sees the entire analysis
+            self.tg.send_photo(
+                chat_id,
+                card_path,
+                f"🖼️ Ảnh card — {post.category_tag} [{post.card_style}]\n📌 {post.headline}",
+            )
+            self.tg.send_message(chat_id, preview_caption, buttons=buttons)
 
     def _publish_draft(self, chat_id: str | int, draft_id: str, message_id: int | None = None) -> None:
         draft = self.store.get_draft(draft_id)

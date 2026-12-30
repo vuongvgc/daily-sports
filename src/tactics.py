@@ -10,11 +10,22 @@ from typing import Any
 from google import genai
 from google.genai import errors as genai_errors
 from google.genai import types
+from pydantic import Field
 from tenacity import retry, retry_if_exception_type, stop_after_attempt, wait_exponential
 
 from .config import TACTICS_DIR, Settings
 from .kv_store import StateKV, create_kv
 from .writer import GeneratedPost
+
+
+class TacticPost(GeneratedPost):
+    caption: str = Field(
+        description=(
+            "Bài phân tích chiến thuật chuyên sâu, súc tích và trình bày rõ ràng cho Facebook (350-550 từ). "
+            "Chia bố cục mạch lạc bằng tiêu đề mục ngắn, gạch đầu dòng (•) và xuống dòng kép; "
+            "giàu dẫn chứng từ ghi chú gốc, kết bằng 1 câu hỏi mở và 3 hashtag."
+        )
+    )
 
 TACTICS_QUEUE_DIR = TACTICS_DIR
 TACTICS_DONE_DIR = TACTICS_QUEUE_DIR / "done"
@@ -153,21 +164,25 @@ def write_tactic_post(note_text: str, *, settings: Settings) -> GeneratedPost:
 
     prompt = f"""Bạn là biên tập viên trưởng của Fanpage "{settings.page_name}".
 Dưới đây là ghi chú phân tích chiến thuật bóng đá mà chủ Page trích xuất từ sách kinh điển qua NotebookLM.
-Hãy chuyển hóa ghi chú này thành 1 bài đăng Facebook chuyên mục "ĐỌC VỊ CHIẾN THUẬT" thật sâu sắc, dễ hiểu, sắc bén và khiến người đọc muốn bấm Lưu (Save) & Chia sẻ:
+Hãy chuyển hóa ghi chú này thành 1 bài phân tích Facebook chuyên mục "ĐỌC VỊ CHIẾN THUẬT" có chiều sâu, giàu giá trị chuyên môn, súc tích (KHÔNG viết quá ngắn hời hợt, cũng KHÔNG lan man sáo rỗng) để người đọc thấy xứng đáng bấm Lưu (Save) & Chia sẻ.
 
 Quy tắc bắt buộc:
-- Bám sát 100% kiến thức, tên sách/HLV/thuật ngữ chiến thuật trong ghi chú gốc — KHÔNG bịa thêm kiến thức sai lệch.
-- Giải thích khái niệm chiến thuật gọn gàng, đời thường, dễ hình dung với fan xem Ngoại hạng Anh / C1.
+- Độ dài chuẩn: 350–550 từ (đủ ý, phân tích rõ bản chất & dẫn chứng, tránh tóm tắt cụt lủn).
+- Bám sát 100% kiến thức, tên sách/tác giả/HLV/cầu thủ/con số thống kê/thuật ngữ trong ghi chú gốc — KHÔNG bịa thêm dữ kiện sai lệch.
+- Giải thích thuật ngữ chiến thuật sắc gọn, đời thường, dễ hình dung với fan xem Ngoại hạng Anh / C1.
 - BẮT BUỘC đặt category_tag = "ĐỌC VỊ CHIẾN THUẬT" và tone_used = "70_sharp".
 - Chọn card_style phù hợp nhất ('editorial', 'quote' nếu có câu trích dẫn đắt giá từ sách/HLV, hoặc 'stat' nếu có con số nổi bật).
-- Chia 4 đoạn rõ ràng bằng xuống dòng kép (\\n\\n):
-  + Đoạn 1: Câu mở đầu (hook) đánh thẳng vào nghịch lý hoặc góc nhìn chiến thuật thú vị.
-  + Đoạn 2 & 3: Phân tích cốt lõi từ sách (ngắn gọn, súc tích, mỗi đoạn 2-4 câu).
-  + Đoạn 4: 1 câu hỏi mở để anh em fan bóng đá bàn luận + 3 hashtag (#DocViChienThuat #ChienThuatBongDa #DocViBongDa).
+- Trình bày RÕ RÀNG, thoáng mắt trên điện thoại bằng xuống dòng kép giữa các đoạn, tiêu đề mục ngắn gọn và gạch đầu dòng (•) khi phân tách ý:
+  1. Mở bài (Hook — 2 đến 3 câu): Đánh thẳng vào nghịch lý, ngộ nhận phổ biến hoặc phát hiện đắt giá nhất trong ghi chú.
+  2. Mục 1 — Bản chất / Cơ chế cốt lõi (có tiêu đề mục ngắn, ví dụ 📌 BẢN CHẤT VẤN ĐỀ hoặc tiêu đề riêng sát chủ đề): Phân tích rõ "tại sao" và "vận hành thế nào", không nói chung chung.
+  3. Mục 2 — Dẫn chứng thực chiến / Các điểm then chốt (có tiêu đề mục ngắn, dùng 2–4 gạch đầu dòng • gọn sắc): Đưa ví dụ cụ thể, số liệu, tên sách/HLV/cầu thủ từ ghi chú gốc để bài có sức nặng.
+  4. Mục 3 — Đúc kết cho bóng đá hiện đại (2–3 câu): Góc nhìn ứng dụng thực tế khi xem Ngoại hạng Anh / C1.
+  5. Kết bài: 1 câu hỏi mở kích thích anh em fan bóng đá tranh luận chuyên môn + 3 hashtag (#DocViChienThuat #ChienThuatBongDa #DocViBongDa).
+- KHÔNG dùng markdown ** hay ### (vì Facebook không render markdown); dùng IN HOA ngắn gọn hoặc emoji tiết chế (📌, ⚽, 🔎, 👉) để phân tách mục.
 - KHÔNG chèn đường link nào vào caption.
 
 Ghi chú từ NotebookLM:
-{note_text[:5000]}
+{note_text[:10000]}
 """
 
     client = genai.Client(api_key=settings.gemini_api_key)
@@ -184,7 +199,7 @@ Ghi chú từ NotebookLM:
             contents=prompt,
             config=types.GenerateContentConfig(
                 response_mime_type="application/json",
-                response_schema=GeneratedPost,
+                response_schema=TacticPost,
                 temperature=0.65,
             ),
         )
