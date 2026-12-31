@@ -1,22 +1,22 @@
 {
   "keyword_boosts": {
+    "man utd": 0.5,
+    "arsenal": 1.64,
+    "chelsea": 0.5,
+    "manchester united": 1.88,
     "manchester city": 0.94,
-    "man city": 3.44,
+    "man city": 4.22,
     "champions league": 4.22,
     "real madrid": 5.0,
-    "manchester united": 2.5,
-    "arsenal": 3.28,
     "ronaldo": 3.28,
-    "man utd": 0.94,
     "world cup": 0.94,
-    "chelsea": 0.94,
     "arteta": 0.94,
     "bayern": 1.88,
     "haaland": 1.88
   },
   "tone_avg": {
-    "70_sharp": 3.5,
-    "30_witty": 1.0
+    "70_sharp": 1.17,
+    "30_witty": 0.6
   },
   "top_posts": [
     {
@@ -47,15 +47,6 @@
       "score": 2.0
     },
     {
-      "post_id": "1573082939218384_122103347331596374",
-      "preview": "Khi tiền bạc không còn là bảo chứng tuyệt đối cho sự thống trị đỉnh cao, bóng đá châu Âu đ",
-      "reach": 0,
-      "likes": 2,
-      "comments": 0,
-      "shares": 0,
-      "score": 2.0
-    },
-    {
       "post_id": "1573082939218384_122105982765596374",
       "preview": "Chuyến làm khách của Manchester City tại Ngoại hạng Anh lần này không hề dễ dàng như giới ",
       "reach": 0,
@@ -63,7 +54,16 @@
       "comments": 0,
       "shares": 0,
       "score": 1.0
+    },
+    {
+      "post_id": "1573082939218384_122105769789596374",
+      "preview": "(Cập nhật ảnh)",
+      "reach": 0,
+      "likes": 1,
+      "comments": 0,
+      "shares": 0,
+      "score": 1.0
     }
   ],
-  "updated_at": "2026-12-30T21:10:09.295604+00:00"
+  "updated_at": "2026-12-31T21:16:40.479990+00:00"
 }
