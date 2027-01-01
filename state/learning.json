@@ -1,21 +1,19 @@
 {
   "keyword_boosts": {
-    "man utd": 0.5,
-    "arsenal": 1.64,
+    "champions league": 2.14,
     "chelsea": 0.5,
-    "manchester united": 1.88,
-    "manchester city": 0.94,
-    "man city": 4.22,
-    "champions league": 4.22,
+    "man utd": 0.5,
+    "arsenal": 1.25,
+    "manchester united": 1.43,
+    "manchester city": 0.71,
+    "man city": 3.21,
     "real madrid": 5.0,
-    "ronaldo": 3.28,
-    "world cup": 0.94,
-    "arteta": 0.94,
-    "bayern": 1.88,
-    "haaland": 1.88
+    "ronaldo": 2.5,
+    "world cup": 0.71,
+    "arteta": 0.71
   },
   "tone_avg": {
-    "70_sharp": 1.17,
+    "70_sharp": 1.0,
     "30_witty": 0.6
   },
   "top_posts": [
@@ -38,15 +36,6 @@
       "score": 6.0
     },
     {
-      "post_id": "1573082939218384_122103364371596374",
-      "preview": "Khi một đội bóng lớn như Bayern Munich âm thầm theo sát Marcus Rashford cho kỳ chuyển nhượ",
-      "reach": 0,
-      "likes": 2,
-      "comments": 0,
-      "shares": 0,
-      "score": 2.0
-    },
-    {
       "post_id": "1573082939218384_122105982765596374",
       "preview": "Chuyến làm khách của Manchester City tại Ngoại hạng Anh lần này không hề dễ dàng như giới ",
       "reach": 0,
@@ -63,7 +52,16 @@
       "comments": 0,
       "shares": 0,
       "score": 1.0
+    },
+    {
+      "post_id": "1573082939218384_122105664741596374",
+      "preview": "Chuyện cũ người xưa nhắc lại, Paul Pogba vừa lên tiếng khuyên các cựu danh thủ nên bớt chỉ",
+      "reach": 0,
+      "likes": 1,
+      "comments": 0,
+      "shares": 0,
+      "score": 1.0
     }
   ],
-  "updated_at": "2026-12-31T21:16:40.479990+00:00"
+  "updated_at": "2027-01-01T21:39:20.726820+00:00"
 }
